@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APEX SECURE — AI Cybersecurity Platform</title>
+  <link rel="stylesheet" href="./css/main.css">
+  <style>
+    /* ============================
+       3D UI — Index Page Styles
+    =============================== */
+    .hero { padding-top: 5rem; }
+
+    /* Canvas particle layer */
+    #particle-canvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    /* THREAT TICKER — neon */
+    .threat-ticker {
+      background: linear-gradient(90deg, rgba(255,0,60,0.06), rgba(255,0,60,0.12), rgba(255,0,60,0.06));
+      border-top: 1px solid rgba(255,0,60,0.25);
+      border-bottom: 1px solid rgba(255,0,60,0.25);
+      padding: 0.55rem 0;
+      overflow: hidden;
+      margin: 1.5rem 0;
+      box-shadow: 0 0 30px rgba(255,0,60,0.08), inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    .ticker-inner {
+      display: flex;
+      gap: 3rem;
+      animation: ticker 22s linear infinite;
+      white-space: nowrap;
+    }
+    .ticker-inner span {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent-red);
+      letter-spacing: 0.06em;
+      text-shadow: 0 0 10px rgba(255,0,60,0.5);
+    }
+    .ticker-inner span::before { content: '⚠ '; }
+    @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+    /* Feature card accent assignments */
+    .feature-card[data-accent="cyan"]   { --card-accent: var(--accent-cyan); }
+    .feature-card[data-accent="red"]    { --card-accent: var(--accent-red); }
+    .feature-card[data-accent="green"]  { --card-accent: var(--accent-green); }
+    .feature-card[data-accent="amber"]  { --card-accent: var(--accent-amber); }
+    .feature-card[data-accent="purple"] { --card-accent: var(--accent-purple); }
+
+    .badge-cyan   { color: var(--accent-cyan);   border-color: rgba(0,245,255,0.35); }
+    .badge-red    { color: var(--accent-red);    border-color: rgba(255,0,60,0.35); }
+    .badge-green  { color: var(--accent-green);  border-color: rgba(0,255,136,0.35); }
+    .badge-amber  { color: var(--accent-amber);  border-color: rgba(255,170,0,0.35); }
+    .badge-purple { color: var(--accent-purple); border-color: rgba(155,48,255,0.35); }
+
+    /* ── Hero 3D Shield ── */
+    .hero-3d-shield {
+      position: relative;
+      display: inline-block;
+      font-size: 5rem;
+      margin-bottom: 1.5rem;
+      filter: drop-shadow(0 0 30px rgba(0,245,255,0.5)) drop-shadow(0 0 60px rgba(0,245,255,0.2));
+      animation: shieldFloat 4s ease-in-out infinite;
+      transform-style: preserve-3d;
+    }
+    @keyframes shieldFloat {
+      0%, 100% { transform: translateY(0) rotateY(0deg); }
+      25%       { transform: translateY(-8px) rotateY(8deg); }
+      75%       { transform: translateY(-4px) rotateY(-5deg); }
+    }
+
+    /* ── Premium Footer ── */
+    .footer {
+      border-top: 1px solid rgba(0,245,255,0.12);
+      padding: 2.5rem 2rem;
+      text-align: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 0.12em;
+      background: linear-gradient(0deg, rgba(0,245,255,0.02) 0%, transparent 100%);
+      position: relative;
+    }
+    .footer::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 20%; right: 20%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+      box-shadow: 0 0 20px rgba(0,245,255,0.3);
+    }
+    .footer-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      color: var(--accent-green);
+      font-size: 0.65rem;
+    }
+    .footer-status::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: pulse 2s infinite;
+    }
+  </style>
+</head>
+<body>
+
+<nav class="nav" style="display:flex;align-items:center;justify-content:space-between;">
+  <a href="index.html" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2L3 6.5V12C3 16.75 7 21.2 12 22C17 21.2 21 16.75 21 12V6.5L12 2Z" fill="url(#shieldGrad)" stroke="rgba(0,245,255,0.6)" stroke-width="0.5"/>
+        <path d="M9 12L11 14L15 10" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="shieldGrad" x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="rgba(0,245,255,0.9)"/>
+            <stop offset="100%" stop-color="rgba(0,100,180,0.8)"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="nav-logo-text">
+      <span class="nav-logo-apex">APEX</span><span class="nav-logo-secure">SECURE</span>
+    </div>
+  </a>
+</nav>
+
+
+
+<div class="page">
+
+  <!-- THREAT TICKER -->
+  <div class="threat-ticker">
+    <div class="ticker-inner">
+      <span>Global phishing attacks up 47% in Q1 2025</span>
+      <span>New deepfake detection bypass discovered</span>
+      <span>1.2M credentials leaked in recent breach</span>
+      <span>AI-generated scam messages at all-time high</span>
+      <span>UPI fraud incidents spiked 230% in 2024</span>
+      <span>Zero-day exploit targets mobile banking apps</span>
+      <span>Global phishing attacks up 47% in Q1 2025</span>
+      <span>New deepfake detection bypass discovered</span>
+      <span>1.2M credentials leaked in recent breach</span>
+      <span>AI-generated scam messages at all-time high</span>
+    </div>
+  </div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-tag">// THREAT INTELLIGENCE PLATFORM</div>
+    <h1>
+      <span class="apex">APEX</span><br>
+      <span class="secure">SECURE</span>
+    </h1>
+    
+    <div class="slogan-container">
+      <span class="slogan-word delay-1">SCAN.</span>
+      <span class="slogan-word delay-2">DETECT.</span>
+      <span class="slogan-word delay-3">PROTECT.</span>
+    </div>
+
+    <style>
+      .slogan-container {
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+        font-family: 'Orbitron', monospace;
+        font-size: 1.3rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.2em;
+      }
+      .slogan-word {
+        color: transparent;
+        background: linear-gradient(90deg, var(--text-secondary), #fff);
+        -webkit-background-clip: text;
+        background-clip: text;
+        opacity: 0;
+        transform: translateY(10px);
+        animation: cyberReveal 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards, pulseGlow 3s infinite alternate;
+      }
+      .delay-1 { animation-delay: 0.2s, 1s; color: var(--accent-cyan); text-shadow: var(--glow-cyan); background: none; -webkit-background-clip: initial; background-clip: initial; }
+      .delay-2 { animation-delay: 0.6s, 1.5s; color: var(--accent-amber); text-shadow: 0 0 15px rgba(255,170,0,0.5); background: none; -webkit-background-clip: initial; background-clip: initial; }
+      .delay-3 { animation-delay: 1.0s, 2s; color: var(--accent-red); text-shadow: var(--glow-red); background: none; -webkit-background-clip: initial; background-clip: initial; }
+
+      @keyframes cyberReveal {
+        0% { opacity: 0; transform: translateY(15px) scale(0.9); filter: blur(4px); }
+        50% { opacity: 0.5; filter: blur(2px); }
+        100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+      }
+      @keyframes pulseGlow {
+        0% { filter: brightness(1) drop-shadow(0 0 5px currentColor); }
+        100% { filter: brightness(1.3) drop-shadow(0 0 15px currentColor); }
+      }
+    </style>
+
+    <p class="hero-sub">AI-powered unified cybersecurity platform. Detect deepfakes, phishing, malware, and digital fraud in real-time — with full explainability.</p>
+    <div style="display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;">
+      <a href="features/deepfake.html" class="btn btn-primary">▶ START SCANNING</a>
+      <a href="features/chatbot.html" class="btn btn-outline">⊕ AI ASSISTANT</a>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <div style="max-width:900px; margin:0 auto; padding:0 2rem;">
+    <div class="stats-bar">
+      <div class="stat-item">
+        <div class="stat-value" id="s1">0</div>
+        <div class="stat-label">Threats Blocked</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="s2">0</div>
+        <div class="stat-label">Scans Today</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="s3">0</div>
+        <div class="stat-label">Deepfakes Caught</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="s4">0<span style="font-size:1rem">%</span></div>
+        <div class="stat-label">Accuracy Rate</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <section class="section">
+    <div class="section-title">// SECURITY MODULES</div>
+    <div class="features-grid">
+
+      <a href="features/deepfake.html" class="feature-card" data-accent="cyan">
+        <span class="feature-icon">👁️</span>
+        <h3>DEEPFAKE DETECTION</h3>
+        <p>Upload images or video frames to detect AI-generated faces, synthetic media, and deepfake manipulation using computer vision analysis.</p>
+        <span class="feature-badge badge-cyan">◈ VISION AI</span>
+      </a>
+
+      <a href="features/phishing.html" class="feature-card" data-accent="red">
+        <span class="feature-icon">🎣</span>
+        <h3>PHISHING URL ANALYZER</h3>
+        <p>Scan suspicious URLs and websites for phishing indicators, typosquatting, malicious redirects, and fake login pages.</p>
+        <span class="feature-badge badge-red">◈ THREAT INTEL</span>
+      </a>
+
+      <a href="features/social-engineering.html" class="feature-card" data-accent="amber">
+        <span class="feature-icon">🧠</span>
+        <h3>SOCIAL ENGINEERING DETECTOR</h3>
+        <p>Paste suspicious messages, emails, or texts. NLP analysis detects manipulation tactics, urgency triggers, and scam patterns.</p>
+        <span class="feature-badge badge-amber">◈ NLP ENGINE</span>
+      </a>
+
+      <a href="features/malware.html" class="feature-card" data-accent="red">
+        <span class="feature-icon">📱</span>
+        <h3>MOBILE MALWARE SCANNER</h3>
+        <p>Analyze Android APK permissions and behaviors to identify malicious apps, spyware, ransomware, and privacy risks.</p>
+        <span class="feature-badge badge-red">◈ STATIC ANALYSIS</span>
+      </a>
+
+      <a href="features/password.html" class="feature-card" data-accent="green">
+        <span class="feature-icon">🔐</span>
+        <h3>PASSWORD STRENGTH CHECKER</h3>
+        <p>Evaluate password strength, detect credential leaks, and get recommendations for creating unbreakable passphrases.</p>
+        <span class="feature-badge badge-green">◈ CREDENTIAL CHECK</span>
+      </a>
+
+      <a href="features/ai-content.html" class="feature-card" data-accent="purple">
+        <span class="feature-icon">🤖</span>
+        <h3>AI CONTENT DETECTION</h3>
+        <p>Determine if text was written by an AI language model. Detect synthetic content used in misinformation and scam campaigns.</p>
+        <span class="feature-badge badge-purple">◈ CLASSIFIER</span>
+      </a>
+
+      <a href="features/identity.html" class="feature-card" data-accent="cyan">
+        <span class="feature-icon">🪪</span>
+        <h3>IDENTITY THEFT MONITOR</h3>
+        <p>Check if your email, phone, or username has been exposed in data breaches or used for fraudulent account creation.</p>
+        <span class="feature-badge badge-cyan">◈ DARK WEB SCAN</span>
+      </a>
+
+      <a href="features/payment-fraud.html" class="feature-card" data-accent="amber">
+        <span class="feature-icon">💳</span>
+        <h3>PAYMENT FRAUD DETECTION</h3>
+        <p>Analyze UPI IDs, payment links, and QR codes for fraud indicators, fake merchant profiles, and financial scam patterns.</p>
+        <span class="feature-badge badge-amber">◈ FINTECH AI</span>
+      </a>
+
+      <a href="features/document.html" class="feature-card" data-accent="green">
+        <span class="feature-icon">📄</span>
+        <h3>DOCUMENT TAMPERING</h3>
+        <p>Upload documents to detect manipulation, metadata inconsistencies, digital forgery, and evidence tampering in PDF/image files.</p>
+        <span class="feature-badge badge-green">◈ FORENSICS</span>
+      </a>
+
+      <a href="features/wifi.html" class="feature-card" data-accent="red">
+        <span class="feature-icon">📡</span>
+        <h3>NETWORK RISK ANALYZER</h3>
+        <p>Assess your network environment for risks including evil twin APs, man-in-the-middle attacks, and insecure configurations.</p>
+        <span class="feature-badge badge-red">◈ NETWORK SCAN</span>
+      </a>
+
+      <a href="features/chatbot-scam.html" class="feature-card" data-accent="purple">
+        <span class="feature-icon">💬</span>
+        <h3>AI CHATBOT SCAM DETECTOR</h3>
+        <p>Identify whether you're talking to an AI scam bot. Paste conversations to detect bot-like patterns and manipulation scripts.</p>
+        <span class="feature-badge badge-purple">◈ BOT ANALYSIS</span>
+      </a>
+
+      <a href="features/chatbot.html" class="feature-card" data-accent="cyan">
+        <span class="feature-icon">⚡</span>
+        <h3>APEX AI ASSISTANT</h3>
+        <p>Get real-time cybersecurity guidance from our AI chatbot. Ask about threats, best practices, and incident response.</p>
+        <span class="feature-badge badge-cyan">◈ LIVE SUPPORT</span>
+      </a>
+
+    </div>
+  </section>
+
+  <!-- GLOBAL THREAT STATISTICS -->
+  <section class="global-stats-container">
+    <div class="section-title" style="text-align:center; margin-bottom: 2rem; border:none; display:block;">// GLOBAL CYBER THREAT INTELLIGENCE (2024-2025) </div>
+    <div class="global-stats-grid">
+      
+      <div class="global-stat-card" style="--card-accent: var(--accent-red)">
+        <div class="g-stat-val">$8 Trillion</div>
+        <div class="g-stat-label">Annual Cybercrime Damages</div>
+        <div class="g-stat-desc">If cybercrime were a country, it would have the 3rd largest economy in the world.</div>
+      </div>
+
+      <div class="global-stat-card" style="--card-accent: var(--accent-amber)">
+        <div class="g-stat-val">33,000+</div>
+        <div class="g-stat-label">Daily Scam Victims</div>
+        <div class="g-stat-desc">Nearly 97 cybercrime victims are recorded every single hour globally.</div>
+      </div>
+
+      <div class="global-stat-card" style="--card-accent: var(--accent-cyan)">
+        <div class="g-stat-val">$4.45 Mil</div>
+        <div class="g-stat-label">Avg. Data Breach Cost</div>
+        <div class="g-stat-desc">The average local cost of a corporate data breach reached an all-time high in 2024.</div>
+      </div>
+
+      <div class="global-stat-card" style="--card-accent: var(--accent-purple)">
+        <div class="g-stat-val">3.4 Billion</div>
+        <div class="g-stat-label">Daily Phishing Emails</div>
+        <div class="g-stat-desc">Over 1.2 trillion deceptive phishing emails are blasted across the internet annually.</div>
+      </div>
+
+      <div class="global-stat-card" style="--card-accent: var(--accent-green)">
+        <div class="g-stat-val">300,000</div>
+        <div class="g-stat-label">New Malware Daily</div>
+        <div class="g-stat-desc">Over 300,000 extremely targeted new pieces of malware apps are created daily.</div>
+      </div>
+
+    </div>
+  </section>
+
+  <footer class="footer">
+    APEX SECURE © 2025 — AI-Powered Threat Intelligence | Educational Platform
+    <div class="footer-status">ALL SYSTEMS OPERATIONAL</div>
+  </footer>
+</div>
+
+<script src="js/apex.js"></script>
+<script>
+  /* =============================================
+     APEX SECURE — 3D UI Scripts
+  =============================================== */
+
+  // ── 1. Particle Network Canvas ──────────────
+  (function initParticles() {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'particle-canvas';
+    document.body.prepend(canvas);
+    const ctx = canvas.getContext('2d');
+    let W, H, particles = [];
+
+    function resize() {
+      W = canvas.width  = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const N = 60;
+    for (let i = 0; i < N; i++) {
+      particles.push({
+        x: Math.random() * (W || 1400),
+        y: Math.random() * (H || 900),
+        vx: (Math.random() - 0.5) * 0.4,
+        vy: (Math.random() - 0.5) * 0.4,
+        r: Math.random() * 1.5 + 0.5
+      });
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      // Draw connections
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx*dx + dy*dy);
+          if (dist < 140) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(0,245,255,${0.08 * (1 - dist/140)})`;
+            ctx.lineWidth = 0.6;
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+      // Draw dots
+      particles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,245,255,0.5)';
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(0,245,255,0.8)';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // Move
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+      });
+      requestAnimationFrame(draw);
+    }
+    draw();
+  })();
+
+  // ── 2. 3D Card Tilt on Mouse Move ───────────
+  document.querySelectorAll('.feature-card, .global-stat-card, .stat-item').forEach(card => {
+    card.addEventListener('mousemove', e => {
+      const rect = card.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = (e.clientX - cx) / (rect.width / 2);
+      const dy = (e.clientY - cy) / (rect.height / 2);
+      const rotX = -dy * 6;
+      const rotY =  dx * 6;
+      card.style.transform = `perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-8px) scale(1.02)`;
+    });
+    card.addEventListener('mouseleave', () => {
+      card.style.transform = '';
+      card.style.transition = 'transform 0.5s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.4s';
+      setTimeout(() => { card.style.transition = ''; }, 500);
+    });
+  });
+
+  // ── 3. Stats counter animation ───────────────
+  window.addEventListener('load', () => {
+    const stats = [
+      { id: 's1', target: 84723 },
+      { id: 's2', target: 3841 },
+      { id: 's3', target: 1247 },
+    ];
+    stats.forEach(s => {
+      const el = document.getElementById(s.id);
+      APEX.animateCounter(el, s.target, 2000);
+    });
+    // Accuracy
+    let acc = 0;
+    const s4 = document.getElementById('s4');
+    const timer = setInterval(() => {
+      acc += 1;
+      if (acc > 98) { clearInterval(timer); }
+      s4.innerHTML = acc + '<span style="font-size:1rem">%</span>';
+    }, 20);
+  });
+</script>
+</body>
+</html>
