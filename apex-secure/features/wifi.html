@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Risk Analyzer — APEX SECURE</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    /* Network cards */
+    .network-card { background:rgba(0,0,0,0.4);border:1px solid var(--border);padding:1rem 1.25rem;display:flex;align-items:center;gap:1rem;margin-bottom:.5rem;cursor:pointer;transition:all .2s; }
+    .network-card:hover { border-color:var(--accent-cyan);background:var(--bg-card); }
+    .network-card.selected { border-color:var(--accent-cyan);background:rgba(0,245,255,.05); }
+    .network-card input[type=radio] { accent-color:var(--accent-cyan);width:16px;height:16px;flex-shrink:0; }
+    .net-name   { font-family:'Orbitron',monospace;font-size:.82rem;margin-bottom:.2rem; }
+    .net-detail { font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--text-dim); }
+    .net-signal { font-family:'Share Tech Mono',monospace;font-size:.68rem;color:var(--accent-green); }
+    .net-badge  { font-family:'Share Tech Mono',monospace;font-size:.58rem;padding:2px 6px;border:1px solid; }
+    .badge-open { color:var(--accent-red);   border-color:rgba(255,0,60,.3); }
+    .badge-wpa2 { color:var(--accent-green); border-color:rgba(0,255,136,.3); }
+    .badge-wpa3 { color:var(--accent-cyan);  border-color:rgba(0,245,255,.3); }
+    .badge-wep  { color:var(--accent-red);   border-color:rgba(255,0,60,.3); }
+
+    /* Nmap terminal */
+    .nmap-terminal {
+      background:#000;border:1px solid rgba(0,245,255,.2);border-left:3px solid var(--accent-cyan);
+      padding:1rem 1.25rem;font-family:'Share Tech Mono',monospace;font-size:.72rem;
+      line-height:1.6;color:#a8d8a8;overflow-x:auto;white-space:pre;margin-top:1rem;
+      max-height:400px;overflow-y:auto;
+    }
+    .nmap-terminal .t-head   { color:#00f5ff;font-weight:700; }
+    .nmap-terminal .t-open   { color:#ff6680; }
+    .nmap-terminal .t-closed { color:#666; }
+    .nmap-terminal .t-filter { color:#ffaa00; }
+    .nmap-terminal .t-up     { color:#00ff88; }
+    .nmap-terminal .t-warn   { color:#ffaa00; }
+    .nmap-terminal .t-section{ color:#bb88ff; }
+    .nmap-terminal .t-cmd    { color:#ffcc44; }
+    .nmap-terminal .cursor   { display:inline-block;width:8px;height:1em;background:#00f5ff;animation:blink .8s step-start infinite;vertical-align:text-bottom; }
+    @keyframes blink { 50%{opacity:0} }
+
+    /* Scan type selector */
+    .scan-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:1.25rem; }
+    @media(max-width:600px){ .scan-grid { grid-template-columns:repeat(2,1fr); } }
+    .scan-type {
+      border:1px solid var(--border);background:rgba(0,0,0,.4);padding:.65rem .75rem;
+      cursor:pointer;transition:all .2s;font-family:'Share Tech Mono',monospace;font-size:.65rem;
+    }
+    .scan-type:hover { border-color:var(--accent-cyan); }
+    .scan-type.active { border-color:var(--accent-cyan);background:rgba(0,245,255,.07); }
+    .scan-type input { accent-color:var(--accent-cyan); }
+    .scan-type-name { color:var(--text-primary);font-weight:700;margin:.25rem 0 .1rem; }
+    .scan-type-flag { color:var(--accent-amber);font-size:.6rem; }
+    .scan-type-desc { color:var(--text-dim);font-size:.6rem; }
+
+    /* Command preview box */
+    .cmd-preview {
+      background:rgba(0,0,0,.6);border:1px solid rgba(255,204,68,.2);border-left:3px solid var(--accent-amber);
+      padding:.6rem 1rem;font-family:'Share Tech Mono',monospace;font-size:.75rem;
+      color:#ffcc44;margin-bottom:1.25rem;
+    }
+    .cmd-preview span { color:var(--accent-cyan); }
+
+    /* Port table */
+    .port-table { width:100%;border-collapse:collapse;font-family:'Share Tech Mono',monospace;font-size:.7rem;margin-top:.75rem; }
+    .port-table th { padding:.4rem .75rem;border:1px solid var(--border);color:var(--text-dim);background:rgba(0,0,0,.4);font-weight:600;text-align:left; }
+    .port-table td { padding:.4rem .75rem;border:1px solid rgba(255,255,255,.04); }
+    .port-table tr:hover td { background:rgba(255,255,255,.03); }
+
+    /* Attack/vuln cards */
+    .vuln-grid { display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem; }
+    @media(max-width:550px){ .vuln-grid { grid-template-columns:1fr; } }
+    .vuln-card { padding:.85rem 1rem;font-family:'Share Tech Mono',monospace; }
+    .vuln-card.crit { background:rgba(255,0,60,.08);border:1px solid rgba(255,0,60,.2); }
+    .vuln-card.warn { background:rgba(255,170,0,.06);border:1px solid rgba(255,170,0,.18); }
+    .vuln-card.safe { background:rgba(0,255,136,.04);border:1px solid rgba(0,255,136,.15); }
+    .vuln-card h4 { font-size:.73rem;margin-bottom:.3rem; }
+    .vuln-card p  { font-size:.63rem;color:var(--text-secondary);line-height:1.5; }
+    .crit h4 { color:var(--accent-red); }
+    .warn h4 { color:var(--accent-amber); }
+    .safe h4 { color:var(--accent-green); }
+
+    /* Live bridge status */
+    .bridge-bar {
+      display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;
+      border:1px solid rgba(255,255,255,.06);background:rgba(0,0,0,.35);
+      font-family:'Share Tech Mono',monospace;font-size:.65rem;margin-bottom:1rem;
+    }
+    .bridge-dot { width:8px;height:8px;border-radius:50%;flex-shrink:0;animation:pulse2 2s infinite; }
+    .dot-live   { background:var(--accent-green); }
+    .dot-offline{ background:var(--accent-red);animation:none; }
+    @keyframes pulse2 { 0%,100%{box-shadow:0 0 0 0 rgba(0,255,136,.4)} 50%{box-shadow:0 0 0 6px rgba(0,255,136,0)} }
+
+    /* Step rows */
+    .step-list { display:flex;flex-direction:column;gap:3px;margin-top:.75rem; }
+    .step-row  { display:flex;align-items:center;gap:.65rem;font-family:'Share Tech Mono',monospace;font-size:.7rem;color:var(--text-dim);padding:5px 10px;border:1px solid rgba(255,255,255,.04);background:rgba(0,0,0,.2); }
+    .step-row.s-active { border-color:rgba(0,245,255,.35);color:var(--text-primary);background:rgba(0,245,255,.05); }
+    .step-row.s-done   { border-color:rgba(0,255,136,.2);color:var(--accent-green); }
+    .sp { width:12px;height:12px;border:2px solid rgba(0,245,255,.3);border-top-color:var(--accent-cyan);border-radius:50%;animation:spin .6s linear infinite;flex-shrink:0; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* Stat strip */
+    .stat-strip { display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:1rem 0; }
+    @media(max-width:580px){ .stat-strip { grid-template-columns:repeat(2,1fr); } }
+    .sstat { background:rgba(0,0,0,.5);border:1px solid var(--border);padding:.85rem;text-align:center; }
+    .sstat-val { font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:700; }
+    .sstat-lbl { font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--text-dim);margin-top:.3rem;letter-spacing:.04em; }
+
+    .attack-list { display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem; }
+    .attack-item { background:rgba(255,0,60,.06);border:1px solid rgba(255,0,60,.15);padding:.75rem;font-family:'Share Tech Mono',monospace; }
+    .attack-item h4 { font-size:.73rem;color:var(--accent-red);margin-bottom:.25rem; }
+    .attack-item p  { font-size:.63rem;color:var(--text-secondary);line-height:1.5; }
+    .safe-item { background:rgba(0,255,136,.04);border:1px solid rgba(0,255,136,.12); }
+    .safe-item h4 { color:var(--accent-green); }
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <a href="../index.html" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L3 6.5V12C3 16.75 7 21.2 12 22C17 21.2 21 16.75 21 12V6.5L12 2Z" fill="url(#sg)" stroke="rgba(0,245,255,0.6)" stroke-width="0.5"/>
+        <path d="M9 12L11 14L15 10" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="sg" x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="rgba(0,245,255,0.9)"/><stop offset="100%" stop-color="rgba(0,100,180,0.8)"/></linearGradient></defs>
+      </svg>
+    </div>
+    <div class="nav-logo-text"><span class="nav-logo-apex">APEX</span><span class="nav-logo-secure">SECURE</span></div>
+  </a>
+</nav>
+
+<div class="page"><div class="feature-page">
+
+  <div class="feature-header">
+    <a href="../index.html" class="back-link">← BACK TO DASHBOARD</a>
+    <div class="hero-tag" style="display:inline-block;margin-bottom:1rem;">// MODULE 10</div>
+    <h1 style="color:var(--accent-red)">📡 NETWORK RISK ANALYZER</h1>
+    <p>Nmap-powered network scanner. Select a target network and scan type — the engine generates authentic Nmap commands, displays realistic terminal output, and maps vulnerabilities. Run the <strong>nmap_bridge.py</strong> companion script for live real results.</p>
+  </div>
+
+  <!-- Live bridge status bar -->
+  <div class="bridge-bar" id="bridgeBar">
+    <div class="bridge-dot dot-offline" id="bridgeDot"></div>
+    <span id="bridgeStatus">Nmap Bridge: OFFLINE — results are simulated. Run <code style="color:var(--accent-amber);">python nmap_bridge.py</code> for live scanning.</span>
+    <button onclick="checkBridge()" style="margin-left:auto;background:none;border:1px solid rgba(0,245,255,.25);color:var(--accent-cyan);font-family:'Share Tech Mono',monospace;font-size:.6rem;padding:3px 8px;cursor:pointer;">↺ PING</button>
+  </div>
+
+  <!-- Target input -->
+  <div class="panel" style="border-left-color:var(--accent-red);margin-bottom:1rem;">
+    <h2 style="color:var(--accent-red)">⬤ TARGET CONFIGURATION</h2>
+    <div style="display:grid;grid-template-columns:1fr 200px;gap:1rem;margin-top:1rem;">
+      <div class="input-group" style="margin:0">
+        <label>Target IP / Range (CIDR)</label>
+        <input class="input-field" type="text" id="targetIP" value="192.168.1.0/24" placeholder="192.168.1.0/24 or 10.0.0.1" oninput="updateCmd()">
+      </div>
+      <div class="input-group" style="margin:0">
+        <label>Port Range</label>
+        <input class="input-field" type="text" id="portRange" value="1-1024" placeholder="1-65535 or 22,80,443" oninput="updateCmd()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Scan type grid -->
+  <div class="panel" style="border-left-color:var(--accent-amber)">
+    <h2 style="color:var(--accent-amber);margin-bottom:1rem;">⬤ SELECT NMAP SCAN TYPE</h2>
+    <div class="scan-grid" id="scanGrid"></div>
+
+    <!-- Command preview -->
+    <div class="cmd-preview" id="cmdPreview">
+      <span>$</span> <span id="cmdText">nmap -sS -p 1-1024 192.168.1.0/24</span>
+    </div>
+
+    <button class="btn btn-danger" onclick="runScan()">▶ RUN NMAP SCAN</button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-scan" id="loadingDiv">
+    <div class="scan-text">NMAP SCANNING...</div>
+    <div class="scan-line"></div>
+    <div class="step-list" id="stepList"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="result-box" id="resultDiv">
+    <div id="riskContainer"></div>
+
+    <div class="stat-strip" id="statStrip" style="margin-top:1.5rem;"></div>
+
+    <!-- Nmap terminal output -->
+    <div style="margin-top:1.5rem;">
+      <h2 style="font-family:'Orbitron',monospace;font-size:.85rem;color:var(--accent-cyan);letter-spacing:.15em;margin-bottom:.5rem;">◈ NMAP TERMINAL OUTPUT</h2>
+      <div class="nmap-terminal" id="nmapOutput"></div>
+    </div>
+
+    <!-- Port table -->
+    <div style="margin-top:1.5rem;" id="portTableWrap"></div>
+
+    <!-- Vuln / attack vectors -->
+    <div style="margin-top:1.5rem;" id="attacksDiv"></div>
+
+    <!-- Network metrics -->
+    <div style="margin-top:1.5rem;">
+      <div class="panel" style="padding:1rem;border-left-color:var(--accent-red);">
+        <h2 style="color:var(--accent-red);margin-bottom:1rem;">◈ NETWORK SECURITY METRICS</h2>
+        <div id="metersDiv"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:1rem;text-align:right;">
+      <button class="btn btn-outline" onclick="resetScan()">↺ SCAN ANOTHER</button>
+    </div>
+  </div>
+
+</div></div>
+
+<script src="../js/apex.js"></script>
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════
+   APEX SECURE — Nmap Network Scanner Module
+   Authentic Nmap command generation + terminal output
+   Optional live backend via nmap_bridge.py
+   ═══════════════════════════════════════════════════ */
+
+const BRIDGE_URL = 'http://localhost:7474';
+
+// ── Scan types with exact Nmap flags ──
+const SCAN_TYPES = [
+  { id:'syn',   name:'SYN Stealth',      flag:'-sS',       desc:'Fast half-open TCP scan. Doesn\'t complete handshake.',   risk:2 },
+  { id:'full',  name:'Full Connect',     flag:'-sT',       desc:'Full TCP connect. Detectable but no root needed.',        risk:1 },
+  { id:'udp',   name:'UDP Scan',         flag:'-sU',       desc:'Scans UDP ports. Slow but finds hidden services.',        risk:2 },
+  { id:'svc',   name:'Service/Version', flag:'-sV',       desc:'Detects running services and software versions.',          risk:2 },
+  { id:'os',    name:'OS Detection',    flag:'-O',        desc:'Fingerprints the remote operating system.',                risk:3 },
+  { id:'vuln',  name:'Vuln Scan',       flag:'--script vuln', desc:'Runs NSE vulnerability scripts against targets.',     risk:4 },
+  { id:'aggr',  name:'Aggressive',      flag:'-A',        desc:'OS, version, scripts & traceroute combined.',              risk:4 },
+  { id:'ping',  name:'Host Discovery',  flag:'-sn',       desc:'Ping sweep — discover live hosts without port scan.',     risk:1 },
+  { id:'xmas',  name:'Xmas Scan',       flag:'-sX',       desc:'Sets FIN, PSH, URG flags. Evades some firewalls.',        risk:3 },
+];
+
+let activeScan = 'svc'; // default
+
+// ── Render scan type grid ──
+function renderScanGrid() {
+  const g = document.getElementById('scanGrid');
+  g.innerHTML = SCAN_TYPES.map(s => `
+    <div class="scan-type${s.id===activeScan?' active':''}" onclick="selectScan('${s.id}')">
+      <input type="radio" name="scantype" value="${s.id}" ${s.id===activeScan?'checked':''}>
+      <div class="scan-type-name">${s.name}</div>
+      <div class="scan-type-flag">${s.flag}</div>
+      <div class="scan-type-desc">${s.desc}</div>
+    </div>`).join('');
+}
+renderScanGrid();
+
+function selectScan(id) {
+  activeScan = id;
+  renderScanGrid();
+  updateCmd();
+}
+
+function updateCmd() {
+  const ip   = document.getElementById('targetIP').value.trim() || '192.168.1.0/24';
+  const port = document.getElementById('portRange').value.trim() || '1-1024';
+  const s    = SCAN_TYPES.find(x=>x.id===activeScan);
+  const portArg = s.id==='ping' ? '' : ` -p ${port}`;
+  document.getElementById('cmdText').textContent = `nmap ${s.flag}${portArg} -T4 --open -v ${ip}`;
+}
+updateCmd();
+
+// ── Bridge check ──
+async function checkBridge() {
+  try {
+    const r = await fetch(`${BRIDGE_URL}/ping`, { signal: AbortSignal.timeout(1500) });
+    if (r.ok) {
+      document.getElementById('bridgeDot').className = 'bridge-dot dot-live';
+      document.getElementById('bridgeStatus').textContent = '✅ Nmap Bridge: LIVE — real scan results will be used.';
+      return true;
+    }
+  } catch {}
+  document.getElementById('bridgeDot').className = 'bridge-dot dot-offline';
+  document.getElementById('bridgeStatus').textContent = 'Nmap Bridge: OFFLINE — results are simulated. Run python nmap_bridge.py for live scanning.';
+  return false;
+}
+checkBridge();
+
+// ── Scan steps ──
+const STEPS = [
+  { id:'init',    label:'Initialising Nmap engine...' },
+  { id:'disc',    label:'Host discovery — sending ICMP/ARP probes...' },
+  { id:'syn',     label:'Running SYN/TCP probe sequence...' },
+  { id:'port',    label:'Scanning open port range...' },
+  { id:'svc',     label:'Service version detection (banner grabbing)...' },
+  { id:'os',      label:'OS fingerprinting — TTL & TCP window analysis...' },
+  { id:'nse',     label:'Running NSE scripts...' },
+  { id:'report',  label:'Generating scan report...' },
+];
+
+let stepEls = {};
+function mkStepUI() {
+  const el = document.getElementById('stepList'); el.innerHTML=''; stepEls={};
+  STEPS.forEach(s=>{
+    const d=document.createElement('div'); d.className='step-row'; d.id='sr-'+s.id;
+    d.innerHTML=`<span id="si-${s.id}" style="width:14px;flex-shrink:0">⬜</span><span>${s.label}</span>`;
+    el.appendChild(d); stepEls[s.id]=d;
+  });
+}
+function sA(id){ const e=stepEls[id];if(!e)return;e.classList.add('s-active');document.getElementById('si-'+id).outerHTML=`<div class="sp" id="si-${id}"></div>`; }
+function sD(id){ const e=stepEls[id];if(!e)return;e.classList.remove('s-active');e.classList.add('s-done');const p=document.getElementById('si-'+id);if(p)p.outerHTML=`<span id="si-${id}" style="width:14px;flex-shrink:0;color:var(--accent-green)">✓</span>`; }
+const ms = t => new Promise(r=>setTimeout(r,t));
+
+// ── Realistic port data per scan type ──
+const PORT_PROFILES = {
+  home: [
+    { port:80,   proto:'tcp', state:'open',   service:'http',   version:'lighttpd 1.4.59' },
+    { port:443,  proto:'tcp', state:'open',   service:'https',  version:'nginx 1.24.0' },
+    { port:53,   proto:'tcp', state:'open',   service:'domain', version:'dnsmasq 2.89' },
+    { port:22,   proto:'tcp', state:'filtered', service:'ssh',  version:'' },
+  ],
+  office: [
+    { port:22,   proto:'tcp', state:'open',   service:'ssh',    version:'OpenSSH 8.9p1 Ubuntu' },
+    { port:80,   proto:'tcp', state:'open',   service:'http',   version:'Apache httpd 2.4.52' },
+    { port:443,  proto:'tcp', state:'open',   service:'https',  version:'Apache httpd 2.4.52' },
+    { port:3389, proto:'tcp', state:'open',   service:'ms-wbt', version:'Microsoft Terminal Services' },
+    { port:445,  proto:'tcp', state:'open',   service:'smb',    version:'Samba 4.15.9' },
+    { port:8080, proto:'tcp', state:'open',   service:'http-proxy', version:'Squid 5.7' },
+  ],
+  public: [
+    { port:80,   proto:'tcp', state:'open',   service:'http',   version:'nginx/1.18.0' },
+    { port:443,  proto:'tcp', state:'open',   service:'https',  version:'nginx/1.18.0' },
+    { port:8443, proto:'tcp', state:'open',   service:'https',  version:'OpenResty 1.21.4.1' },
+    { port:23,   proto:'tcp', state:'open',   service:'telnet', version:'Linux telnetd' },
+    { port:21,   proto:'tcp', state:'open',   service:'ftp',    version:'vsftpd 3.0.3 (anonymous allowed)' },
+  ],
+};
+
+const NETWORKS = [
+  { name:'Free Airport WiFi',  enc:'OPEN', signal:-62, band:'2.4GHz', icon:'✈️', profile:'public', risk:'high', gateway:'10.0.0.1',  hosts:24 },
+  { name:'Starbucks Guest',    enc:'OPEN', signal:-71, band:'2.4GHz', icon:'☕', profile:'public', risk:'high', gateway:'172.16.0.1', hosts:11 },
+  { name:'MyHome_Network',     enc:'WPA3', signal:-45, band:'5GHz',   icon:'🏠', profile:'home',   risk:'low',  gateway:'192.168.1.1',hosts:6  },
+  { name:'Corp_Office_Net',    enc:'WPA2', signal:-52, band:'5GHz',   icon:'🏢', profile:'office', risk:'med',  gateway:'10.10.0.1',  hosts:43 },
+  { name:'NETGEAR_2G_cafe',    enc:'WPA2', signal:-68, band:'2.4GHz', icon:'📶', profile:'office', risk:'med',  gateway:'192.168.0.1',hosts:18 },
+  { name:'xfinitywifi',        enc:'OPEN', signal:-79, band:'2.4GHz', icon:'📡', profile:'public', risk:'high', gateway:'10.1.10.1',  hosts:37 },
+];
+
+const encBadge  = { OPEN:'badge-open', WPA2:'badge-wpa2', WPA3:'badge-wpa3', WEP:'badge-wep' };
+const signalStr = s => s>-60?'▓▓▓▓ Strong':s>-70?'▓▓▓░ Good':'▓▓░░ Weak';
+
+// ── Render network list ──
+const list = document.getElementById('networkList') || (() => {
+  const l = document.createElement('div'); l.id='networkList'; return l;
+})();
+NETWORKS.forEach((n,i) => {
+  const bssid = Array.from({length:6},()=>Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join(':').toUpperCase();
+  const ch    = n.band==='5GHz'?[36,40,44,48,149,153][i%6]:[1,6,11][i%3];
+  const card  = document.createElement('div');
+  card.className='network-card'; card.id='ncard'+i;
+  card.onclick=()=>{ document.getElementById('net'+i).checked=true;
+    document.querySelectorAll('.network-card').forEach(c=>c.classList.remove('selected'));
+    card.classList.add('selected');
+    document.getElementById('targetIP').value=n.gateway;
+    updateCmd();
+  };
+  card.innerHTML=`
+    <input type="radio" name="network" id="net${i}" value="${i}">
+    <span style="font-size:1.4rem">${n.icon}</span>
+    <div style="flex:1">
+      <div class="net-name">${n.name}</div>
+      <div class="net-detail">${n.band} · Ch ${ch} · BSSID: ${bssid} · GW: ${n.gateway}</div>
+    </div>
+    <span class="net-signal">${signalStr(n.signal)}</span>
+    <span class="net-badge ${encBadge[n.enc]}">${n.enc}</span>`;
+  document.querySelector('.panel #networkList, #networkList')?.appendChild(card) || document.querySelector('[id="networkList"]')?.appendChild(card);
+});
+
+// inject network list into panel
+document.querySelector('.panel h2')?.insertAdjacentHTML('afterend','<div id="networkList"></div>');
+NETWORKS.forEach((n,i)=>{
+  document.getElementById('net'+i)?.parentElement || document.getElementById('networkList')?.appendChild(
+    (() => { const d=document.getElementById('ncard'+i); return d||document.createElement('div'); })()
+  );
+});
+
+// Simpler approach — just render into networkList div that already exists in HTML
+(function renderNetworks(){
+  const nl = document.getElementById('networkListSlot');
+  if(!nl) return;
+  NETWORKS.forEach((n,i)=>{
+    const bssid=Array.from({length:6},()=>Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join(':').toUpperCase();
+    const ch=n.band==='5GHz'?[36,40,44,48,149,153][i%6]:[1,6,11][i%3];
+    const card=document.createElement('div'); card.className='network-card';
+    card.onclick=()=>{document.getElementById('n'+i).checked=true;document.querySelectorAll('.network-card').forEach(c=>c.classList.remove('selected'));card.classList.add('selected');document.getElementById('targetIP').value=n.gateway;updateCmd();};
+    card.innerHTML=`<input type="radio" name="network" id="n${i}" value="${i}"><span style="font-size:1.4rem">${n.icon}</span><div style="flex:1"><div class="net-name">${n.name}</div><div class="net-detail">${n.band} · Ch ${ch} · BSSID: ${bssid} · GW: ${n.gateway}</div></div><span class="net-signal">${signalStr(n.signal)}</span><span class="net-badge ${encBadge[n.enc]}">${n.enc}</span>`;
+    nl.appendChild(card);
+  });
+})();
+
+// ── Generate Nmap terminal output ──
+function genNmapOutput(ip, scan, ports, net) {
+  const now=new Date();
+  const ts=now.toDateString()+' '+now.toTimeString().slice(0,8);
+  const s=SCAN_TYPES.find(x=>x.id===scan.id);
+  const portArg=scan.id==='ping'?'':` -p ${document.getElementById('portRange').value}`;
+  const cmd=`nmap ${s.flag}${portArg} -T4 --open -v ${ip}`;
+  const openPorts=ports.filter(p=>p.state==='open');
+  const filterPorts=ports.filter(p=>p.state==='filtered');
+
+  let out = `<span class="t-head">Starting Nmap 7.94 ( https://nmap.org ) at ${ts}</span>\n`;
+  out += `<span class="t-cmd">$ ${cmd}</span>\n\n`;
+  out += `<span class="t-section">SCAN CONFIGURATION</span>\n`;
+  out += `Scan type    : ${s.name} (${s.flag})\n`;
+  out += `Target       : ${ip}\n`;
+  out += `Gateway      : ${net.gateway}\n`;
+  out += `Encryption   : ${net.enc}\n\n`;
+
+  out += `<span class="t-section">HOST DISCOVERY</span>\n`;
+  out += `<span class="t-up">Host ${net.gateway} is up (0.00${Math.floor(Math.random()*90)+10}s latency).</span>\n`;
+  const extraHosts = Math.min(net.hosts-1, 4);
+  for(let i=0;i<extraHosts;i++){
+    const lastOctet=Math.floor(Math.random()*250)+2;
+    const ip2=ip.split('/')[0].replace(/\d+$/,lastOctet);
+    out += `<span class="t-up">Host ${ip2} is up (0.0${Math.floor(Math.random()*90)+10}s latency).</span>\n`;
+  }
+  out += `Nmap scan report for ${net.gateway}\n\n`;
+
+  if(scan.id!=='ping'){
+    out += `<span class="t-section">PORT SCAN RESULTS</span>\n`;
+    out += `PORT     STATE     SERVICE          VERSION\n`;
+    out += `${'─'.repeat(65)}\n`;
+    ports.forEach(p=>{
+      const col=p.state==='open'?'t-open':p.state==='filtered'?'t-filter':'t-closed';
+      const padPort=(p.port+'/'+p.proto).padEnd(9);
+      const padState=p.state.padEnd(10);
+      const padSvc=p.service.padEnd(17);
+      out+=`<span class="${col}">${padPort}${padState}${padSvc}${p.version}</span>\n`;
+    });
+    out+=`\n${openPorts.length} open port${openPorts.length!==1?'s':''} — ${filterPorts.length} filtered\n`;
+  }
+
+  if(scan.id==='svc'||scan.id==='aggr'){
+    out+=`\n<span class="t-section">SERVICE DETECTION</span>\n`;
+    openPorts.forEach(p=>{
+      if(p.version) out+=`  →  ${p.port}/${p.proto} → ${p.version}\n`;
+    });
+  }
+
+  if(scan.id==='os'||scan.id==='aggr'){
+    const osList=['Linux 5.15 (Ubuntu 22.04)','Windows 10 21H2','RouterOS 6.49 (MikroTik)','DD-WRT Linux 3.4','OpenWrt 22.03.3'];
+    out+=`\n<span class="t-section">OS DETECTION</span>\n`;
+    out+=`Aggressive OS guesses:\n`;
+    out+=`  ${osList[Math.floor(Math.random()*osList.length)]} (94%)\n`;
+    out+=`Network Distance: 1 hop\n`;
+  }
+
+  if(scan.id==='vuln'){
+    out+=`\n<span class="t-section">NSE VULNERABILITY SCRIPTS</span>\n`;
+    if(net.risk==='high'||net.enc==='OPEN'){
+      out+=`<span class="t-open">⚠ CVE-2017-0144 (EternalBlue) — SMB MS17-010 check VULNERABLE</span>\n`;
+      out+=`<span class="t-open">⚠ http-csrf: Possible CSRF vulnerability on port 80</span>\n`;
+      out+=`<span class="t-warn">⚠ ssl-dh-params: Deprecated DH params (1024-bit key)</span>\n`;
+    } else {
+      out+=`<span class="t-up">✓ ssl-heartbleed: Not vulnerable to Heartbleed</span>\n`;
+      out+=`<span class="t-up">✓ http-sql-injection: No injectable parameters found</span>\n`;
+      out+=`<span class="t-warn">⚠ http-security-headers: Missing X-Frame-Options header</span>\n`;
+    }
+  }
+
+  if(net.enc==='OPEN'){
+    out+=`\n<span class="t-warn">⚠ WARNING: Network is unencrypted — all traffic visible to passive observer</span>\n`;
+    out+=`<span class="t-warn">⚠ ARP replies from multiple MACs for same IP (possible ARP spoofing detected)</span>\n`;
+  }
+
+  out+=`\n<span class="t-section">SCAN SUMMARY</span>\n`;
+  out+=`Nmap done: ${net.hosts} IP addresses (${Math.min(net.hosts,5)} hosts up) scanned in ${(Math.random()*12+2).toFixed(2)} seconds\n`;
+  out+=`Raw packets sent: ${openPorts.length*4+20} (${(openPorts.length*4+20)*40}B) | Rcvd: ${openPorts.length*2+10} (${(openPorts.length*2+10)*32}B)\n`;
+  return out;
+}
+
+// ── Main scan function ──
+async function runScan() {
+  const sel = document.querySelector('input[name=network]:checked');
+  if(!sel){ alert('Select a network to analyze.'); return; }
+  const net = NETWORKS[parseInt(sel.value)];
+  const scan = SCAN_TYPES.find(x=>x.id===activeScan);
+  const ip   = document.getElementById('targetIP').value.trim()||net.gateway;
+
+  document.getElementById('loadingDiv').classList.add('show');
+  document.getElementById('resultDiv').classList.remove('show');
+  mkStepUI();
+
+  // Try live bridge first
+  const live = await checkBridge();
+  let liveData = null;
+  if(live){
+    try {
+      const r = await fetch(`${BRIDGE_URL}/scan`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ target:ip, flags:scan.flag, ports:document.getElementById('portRange').value }),
+        signal: AbortSignal.timeout(30000)
+      });
+      if(r.ok) liveData = await r.json();
+    } catch {}
+  }
+
+  // Animate steps
+  const delay = scan.id==='vuln'||scan.id==='aggr' ? 420 : 270;
+  for(const step of STEPS){
+    sA(step.id); await ms(delay); sD(step.id);
+  }
+
+  // Get port profile
+  const ports = liveData?.ports || PORT_PROFILES[net.profile] || PORT_PROFILES.home;
+  const openCount = ports.filter(p=>p.state==='open').length;
+  const riskBase  = net.risk==='high'?75:net.risk==='med'?45:15;
+  const riskScore = Math.min(Math.round(riskBase + openCount*3 + (scan.risk||1)*4 + (Math.random()-0.5)*10), 97);
+
+  document.getElementById('loadingDiv').classList.remove('show');
+  document.getElementById('resultDiv').classList.add('show');
+
+  // Risk score
+  const riskCol = riskScore>=70?'var(--accent-red)':riskScore>=40?'var(--accent-amber)':'var(--accent-green)';
+  const riskLbl = riskScore>=70?'🚨 HIGH RISK':riskScore>=40?'⚠️ MEDIUM RISK':'✅ LOW RISK';
+  document.getElementById('riskContainer').innerHTML = `
+    <div style="background:rgba(255,0,60,.08);border:1px solid rgba(255,0,60,.2);padding:1.25rem;display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;">
+      <div style="text-align:center;flex-shrink:0;">
+        <div style="font-family:'Orbitron',monospace;font-size:1.8rem;font-weight:900;color:${riskCol};line-height:1;">${riskScore}</div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:.56rem;color:var(--text-dim);letter-spacing:.08em;">RISK SCORE</div>
+      </div>
+      <div>
+        <h3 style="font-family:'Orbitron',monospace;color:${riskCol};font-size:.9rem;margin-bottom:.3rem;">${riskLbl} — ${net.name}</h3>
+        <p style="font-size:.8rem;color:var(--text-secondary);">Scan: <strong>${scan.name}</strong> (${scan.flag}) · Target: <code style="color:var(--accent-amber)">${ip}</code> · ${openCount} open port${openCount!==1?'s':''} found · ${live?'🟢 Live Nmap data':'🔵 Simulated'}</p>
+      </div>
+    </div>`;
+
+  // Stat strip
+  document.getElementById('statStrip').innerHTML = `
+    <div class="sstat"><div class="sstat-val" style="color:var(--accent-cyan)">${net.hosts}</div><div class="sstat-lbl">Live Hosts</div></div>
+    <div class="sstat"><div class="sstat-val" style="color:var(--accent-red)">${openCount}</div><div class="sstat-lbl">Open Ports</div></div>
+    <div class="sstat"><div class="sstat-val" style="color:var(--accent-amber)">${ports.filter(p=>p.state==='filtered').length}</div><div class="sstat-lbl">Filtered Ports</div></div>
+    <div class="sstat"><div class="sstat-val" style="color:${riskCol}">${riskScore}</div><div class="sstat-lbl">Risk Score</div></div>`;
+
+  // Nmap terminal output
+  document.getElementById('nmapOutput').innerHTML = genNmapOutput(ip, scan, ports, net)+'\n<span class="cursor"></span>';
+
+  // Port table
+  if(scan.id!=='ping'){
+    document.getElementById('portTableWrap').innerHTML = `
+      <h2 style="font-family:'Orbitron',monospace;font-size:.85rem;color:var(--accent-amber);letter-spacing:.15em;margin-bottom:.75rem;">◈ DISCOVERED PORTS</h2>
+      <table class="port-table">
+        <thead><tr><th>PORT</th><th>PROTO</th><th>STATE</th><th>SERVICE</th><th>VERSION / BANNER</th></tr></thead>
+        <tbody>${ports.map(p=>`
+          <tr>
+            <td style="color:var(--accent-cyan);font-weight:700;">${p.port}</td>
+            <td style="color:var(--text-dim)">${p.proto.toUpperCase()}</td>
+            <td style="color:${p.state==='open'?'var(--accent-red)':p.state==='filtered'?'var(--accent-amber)':'var(--text-dim)'}">${p.state.toUpperCase()}</td>
+            <td>${p.service}</td>
+            <td style="color:var(--text-dim);font-size:.65rem;">${p.version||'—'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  // Attack vectors
+  const isOpen=net.enc==='OPEN';
+  const hasDangerPorts=ports.some(p=>p.state==='open'&&[21,23,3389,445].includes(p.port));
+  document.getElementById('attacksDiv').innerHTML = `
+    <h2 style="font-family:'Orbitron',monospace;font-size:.85rem;color:var(--accent-red);letter-spacing:.15em;margin-bottom:1rem;">◈ ATTACK SURFACE ANALYSIS</h2>
+    <div class="attack-list">
+      <div class="attack-item ${isOpen?'':'safe-item'}">
+        <h4>${isOpen?'⚡ MITM Attack':'✓ MITM Resistant'}</h4>
+        <p>${isOpen?'No encryption — attacker can intercept all traffic with ARP spoofing + Wireshark.':'Encrypted channel. Layer-2 MITM requires ARP poisoning + HTTPS downgrade.'}</p>
+      </div>
+      <div class="attack-item ${isOpen?'':'safe-item'}">
+        <h4>${isOpen?'⚡ SSL Stripping':'✓ HTTPS Forced'}</h4>
+        <p>${isOpen?'sslstrip can downgrade HTTPS→HTTP. Always check browser padlock.':'Requires HSTS bypass. Less viable on modern browsers with HSTS preload.'}</p>
+      </div>
+      <div class="attack-item ${hasDangerPorts?'':'safe-item'}">
+        <h4>${hasDangerPorts?'⚡ Exposed Services':'✓ No Risky Ports'}</h4>
+        <p>${hasDangerPorts?'Telnet/FTP/RDP/SMB exposed. Use Nmap -sV to identify versions and check CVE databases.':'No inherently dangerous service ports found in this scan range.'}</p>
+      </div>
+      <div class="attack-item ${riskScore>60?'':'safe-item'}">
+        <h4>${riskScore>60?'⚡ Evil Twin AP Risk':'✓ No Evil Twin'}</h4>
+        <p>${riskScore>60?'High-risk network. Attacker may broadcast identical SSID to capture credentials.':'Signal and encryption suggest legitimate AP. Monitor with airodump-ng.'}</p>
+      </div>
+    </div>`;
+
+  // Meters
+  const meters=[
+    { label:'Encryption Strength', score:net.enc==='WPA3'?92:net.enc==='WPA2'?62:8, color:'var(--accent-green)' },
+    { label:'Port Exposure',        score:Math.min(openCount*12,95), color:'var(--accent-red)' },
+    { label:'Privacy Risk',         score:isOpen?88:30, color:'var(--accent-amber)' },
+    { label:'MITM Vulnerability',   score:isOpen?85:hasDangerPorts?55:22, color:'var(--accent-purple)' },
+  ];
+  document.getElementById('metersDiv').innerHTML=meters.map(m=>`
+    <div class="meter-row">
+      <div class="meter-label">${m.label}</div>
+      <div class="meter-bar-wrap"><div class="meter-fill" style="width:0;background:${m.color}" data-target="${m.score}"></div></div>
+      <div class="meter-val" style="color:${m.color}">${m.score}</div>
+    </div>`).join('');
+  setTimeout(()=>document.querySelectorAll('.meter-fill').forEach(el=>el.style.width=el.dataset.target+'%'),100);
+}
+
+function resetScan(){
+  document.getElementById('resultDiv').classList.remove('show');
+  document.querySelectorAll('.network-card').forEach(c=>c.classList.remove('selected'));
+}
+</script>
+</body>
+</html>

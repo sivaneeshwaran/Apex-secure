@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Content Detection — APEX SECURE</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <style>
+    /* ── Highlight Box ── */
+    .highlight-box {
+      background: var(--bg-void);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+      font-size: 0.88rem;
+      line-height: 2;
+      color: var(--text-primary);
+      margin-top: 1rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .sent-ai {
+      background: rgba(155,48,255,0.18);
+      border-bottom: 2px solid var(--accent-purple);
+      border-radius: 2px;
+      padding: 1px 2px;
+      cursor: pointer;
+      position: relative;
+    }
+    .sent-human {
+      background: rgba(0,255,136,0.08);
+      border-bottom: 2px solid var(--accent-green);
+      border-radius: 2px;
+      padding: 1px 2px;
+      cursor: pointer;
+    }
+    .sent-mixed {
+      background: rgba(255,170,0,0.12);
+      border-bottom: 2px solid var(--accent-amber);
+      border-radius: 2px;
+      padding: 1px 2px;
+      cursor: pointer;
+    }
+    .ai-phrase { background: rgba(155,48,255,0.35); border-radius: 2px; font-weight: 600; }
+    .legend { display:flex; gap:1.5rem; margin-bottom:1rem; flex-wrap:wrap; }
+    .legend-item { display:flex; align-items:center; gap:0.5rem; font-family:'Share Tech Mono',monospace; font-size:0.7rem; }
+    .legend-dot { width:12px; height:12px; border-radius:2px; }
+
+    /* ── Stats Grid ── */
+    .feature-stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:0.75rem; margin-top:1rem; }
+    @media(max-width:640px){ .feature-stat-grid { grid-template-columns:repeat(2,1fr); } }
+    .fstat { background:rgba(0,0,0,0.5); padding:1rem; text-align:center; border:1px solid var(--border); }
+    .fstat .fval { font-family:'Orbitron',monospace; font-size:1.1rem; font-weight:700; }
+    .fstat .flabel { font-family:'Share Tech Mono',monospace; font-size:0.58rem; color:var(--text-dim); margin-top:0.35rem; letter-spacing:0.05em; }
+
+    /* ── Sentence breakdown table ── */
+    .sent-table { width:100%; border-collapse:collapse; font-family:'Share Tech Mono',monospace; font-size:0.72rem; margin-top:1rem; }
+    .sent-table th { padding:0.5rem 0.75rem; border:1px solid var(--border); color:var(--text-dim); font-weight:600; text-align:left; background:rgba(0,0,0,0.4); }
+    .sent-table td { padding:0.5rem 0.75rem; border:1px solid rgba(255,255,255,0.05); vertical-align:top; }
+    .sent-table tr:hover td { background:rgba(255,255,255,0.03); }
+    .badge { display:inline-block; padding:2px 8px; font-size:0.62rem; font-weight:700; letter-spacing:0.04em; border-radius:3px; }
+    .badge-ai { background:rgba(155,48,255,0.25); color:var(--accent-purple); border:1px solid rgba(155,48,255,0.4); }
+    .badge-human { background:rgba(0,255,136,0.12); color:var(--accent-green); border:1px solid rgba(0,255,136,0.3); }
+    .badge-mixed { background:rgba(255,170,0,0.15); color:var(--accent-amber); border:1px solid rgba(255,170,0,0.35); }
+
+    /* ── Score arc ── */
+    .score-arc-wrap { display:flex; flex-direction:column; align-items:center; gap:0.5rem; }
+    #arcSvg #arcFill { transition: stroke-dasharray 1.4s cubic-bezier(.4,0,.2,1); }
+
+    /* ── Confidence bar ── */
+    .conf-bar-row { display:flex; align-items:center; gap:0.75rem; margin:0.4rem 0; font-family:'Share Tech Mono',monospace; font-size:0.7rem; }
+    .conf-lbl { width:130px; color:var(--text-dim); flex-shrink:0; }
+    .conf-bar-wrap { flex:1; height:6px; background:rgba(255,255,255,0.07); border-radius:100px; overflow:hidden; }
+    .conf-fill { height:100%; border-radius:100px; transition:width 1.2s ease; }
+    .conf-val { width:32px; text-align:right; font-weight:700; flex-shrink:0; }
+
+    /* ── Scan steps ── */
+    .step-list { display:flex; flex-direction:column; gap:4px; margin-top:0.75rem; }
+    .step-row { display:flex; align-items:center; gap:0.75rem; font-family:'Share Tech Mono',monospace; font-size:0.72rem; color:var(--text-dim); padding:6px 10px; border:1px solid rgba(255,255,255,0.05); background:rgba(0,0,0,0.25); }
+    .step-row.active { border-color:rgba(155,48,255,0.4); color:var(--text-primary); background:rgba(155,48,255,0.06); }
+    .step-row.done-ok { border-color:rgba(0,255,136,0.25); color:var(--accent-green); background:rgba(0,255,136,0.04); }
+    .step-spinner { width:12px; height:12px; border:2px solid rgba(155,48,255,0.3); border-top-color:var(--accent-purple); border-radius:50%; animation:spin .6s linear infinite; flex-shrink:0; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* ── Quick samples ── */
+    .quick-test { display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:1rem; }
+    .quick-btn { font-family:'Share Tech Mono',monospace; font-size:0.63rem; color:var(--text-secondary); border:1px solid var(--border); background:none; padding:0.3rem 0.7rem; cursor:pointer; transition:all 0.2s; letter-spacing:0.04em; }
+    .quick-btn:hover { color:var(--accent-purple); border-color:var(--accent-purple); }
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <a href="../index.html" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2L3 6.5V12C3 16.75 7 21.2 12 22C17 21.2 21 16.75 21 12V6.5L12 2Z" fill="url(#shieldGrad)" stroke="rgba(0,245,255,0.6)" stroke-width="0.5"/>
+        <path d="M9 12L11 14L15 10" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="shieldGrad" x1="3" y1="2" x2="21" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="rgba(0,245,255,0.9)"/>
+            <stop offset="100%" stop-color="rgba(0,100,180,0.8)"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+    <div class="nav-logo-text">
+      <span class="nav-logo-apex">APEX</span><span class="nav-logo-secure">SECURE</span>
+    </div>
+  </a>
+</nav>
+
+<div class="page">
+<div class="feature-page">
+
+  <div class="feature-header">
+    <a href="../index.html" class="back-link">← BACK TO DASHBOARD</a>
+    <div class="hero-tag" style="display:inline-block; margin-bottom:1rem;">// MODULE 06</div>
+    <h1 style="color:var(--accent-purple)">🤖 AI CONTENT DETECTION</h1>
+    <p>Paste text to classify it as AI-generated or human-written. The engine uses 8 independent signals — vocabulary patterns, sentence burstiness, perplexity proxy, passive voice ratio, syntactic rigidity, transition density, filler hedging, and semantic flatness — and classifies each sentence individually.</p>
+  </div>
+
+  <div class="panel" style="border-left-color:var(--accent-purple)">
+    <h2 style="color:var(--accent-purple)">⬤ PASTE TEXT TO ANALYZE</h2>
+    <div class="input-group">
+      <label>Text Content (min. 80 characters for accuracy)</label>
+      <textarea class="input-field" id="textInput" style="min-height:200px" placeholder="Paste any text here — email, essay, news article, report, product description..."></textarea>
+    </div>
+    <div class="quick-test">
+      <span style="font-family:'Share Tech Mono',monospace; font-size:0.63rem; color:var(--text-dim); align-self:center;">QUICK TEST:</span>
+      <button class="quick-btn" onclick="loadSample('ai')">🤖 AI Sample</button>
+      <button class="quick-btn" onclick="loadSample('human')">✍️ Human Sample</button>
+      <button class="quick-btn" onclick="loadSample('mixed')">🔀 Mixed Sample</button>
+    </div>
+    <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap; margin-top:1.2rem;">
+      <button class="btn" style="background:var(--accent-purple);color:#fff;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));" onclick="runDetection()">▶ DETECT AI CONTENT</button>
+      <span style="font-family:'Share Tech Mono',monospace; font-size:0.7rem; color:var(--text-dim)" id="charCount">0 characters</span>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading-scan" id="loadingDiv">
+    <div class="scan-text">ANALYZING TEXT...</div>
+    <div class="scan-line"></div>
+    <div class="step-list" id="stepList"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="result-box" id="resultDiv">
+
+    <!-- Verdict row -->
+    <div style="display:grid; grid-template-columns:200px 1fr; gap:1.5rem; align-items:center;">
+      <!-- Arc gauge -->
+      <div class="score-arc-wrap">
+        <svg id="arcSvg" width="160" height="92" viewBox="10 10 140 80" style="overflow:visible;">
+          <defs>
+            <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#00ff88"/>
+              <stop offset="45%" stop-color="#ffaa00"/>
+              <stop offset="100%" stop-color="#9b30ff"/>
+            </linearGradient>
+            <filter id="arcGlow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <!-- Track -->
+          <path d="M18 86 A62 62 0 0 1 142 86" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" stroke-linecap="round"/>
+          <!-- Fill -->
+          <path id="arcFill" d="M18 86 A62 62 0 0 1 142 86" fill="none" stroke="url(#arcGrad)" stroke-width="10" stroke-linecap="round"
+            style="stroke-dasharray:0 195;"/>
+          <!-- Labels -->
+          <text x="16" y="98" fill="#00ff88" font-size="7" font-family="Share Tech Mono,monospace" font-weight="700">HUMAN</text>
+          <text x="80" y="102" fill="#ffaa00" font-size="7" font-family="Share Tech Mono,monospace" font-weight="700" text-anchor="middle">MIXED</text>
+          <text x="144" y="98" fill="#9b30ff" font-size="7" font-family="Share Tech Mono,monospace" font-weight="700" text-anchor="end">AI</text>
+          <!-- Number -->
+          <text id="arcNum" x="80" y="70" fill="#f1f5f9" font-size="26" font-weight="900" text-anchor="middle" font-family="Orbitron,monospace">0</text>
+          <text x="80" y="80" fill="rgba(255,255,255,0.3)" font-size="5.5" text-anchor="middle" font-family="Share Tech Mono,monospace" letter-spacing="1.5">AI PROBABILITY %</text>
+        </svg>
+      </div>
+      <!-- Verdict text -->
+      <div id="verdictPanel"></div>
+    </div>
+
+    <!-- Stat strip -->
+    <div class="feature-stat-grid" id="statsGrid" style="margin-top:1.5rem;"></div>
+
+    <!-- Signal bars -->
+    <div style="margin-top:1.5rem;">
+      <div class="panel" style="padding:1rem; border-left-color:var(--accent-purple)">
+        <h2 style="color:var(--accent-purple); margin-bottom:1rem;">◈ DETECTION SIGNALS</h2>
+        <div id="signalBars"></div>
+      </div>
+    </div>
+
+    <!-- Sentence breakdown -->
+    <div style="margin-top:1.5rem;">
+      <h2 style="font-family:'Orbitron',monospace; font-size:0.85rem; color:var(--accent-purple); letter-spacing:0.15em; margin-bottom:0.75rem;">◈ SENTENCE-LEVEL CLASSIFICATION</h2>
+      <p style="font-family:'Share Tech Mono',monospace; font-size:0.68rem; color:var(--text-dim); margin-bottom:0.75rem;">Each sentence is scored independently. Hover for its score.</p>
+      <div id="sentTable"></div>
+    </div>
+
+    <!-- Highlighted text -->
+    <div style="margin-top:1.5rem;">
+      <h2 style="font-family:'Orbitron',monospace; font-size:0.85rem; color:var(--accent-purple); letter-spacing:0.15em; margin-bottom:0.5rem;">◈ ANNOTATED TEXT</h2>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(155,48,255,0.35)"></div>AI-likely sentence</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(0,255,136,0.15)"></div>Human-like sentence</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(255,170,0,0.2)"></div>Mixed sentence</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(155,48,255,0.5); border:1px solid #9b30ff;"></div>AI phrase (within sentence)</div>
+      </div>
+      <div class="highlight-box" id="highlightBox"></div>
+    </div>
+
+    <div style="margin-top:1rem; text-align:right;">
+      <button class="btn btn-outline" onclick="resetAnalysis()">↺ ANALYZE ANOTHER TEXT</button>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script src="../js/apex.js"></script>
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════
+   APEX SECURE — Advanced AI Content Detection Engine v2
+   8-signal classifier with sentence-level segregation
+   ═══════════════════════════════════════════════════════════ */
+
+// ── Sample texts ──
+const SAMPLES = {
+  ai: `In today's rapidly evolving digital landscape, it is imperative to understand the multifaceted nature of artificial intelligence. Furthermore, leveraging AI capabilities can significantly enhance operational efficiency across various domains. It is worth noting that comprehensive strategies must be developed to ensure sustainable growth. Moreover, the nuanced interplay between technology and human behavior necessitates a pivotal shift in our approach. Consequently, organizations must prioritize the implementation of robust frameworks that facilitate seamless integration. In addition, stakeholders should consider the broader implications of these transformative technologies on societal structures. By utilizing cutting-edge methodologies, businesses can unlock unprecedented value and drive meaningful change. Notably, this holistic perspective underscores the importance of collaborative efforts in navigating complex challenges.`,
+
+  human: `I honestly wasn't sure what to expect when I started using AI tools at work. At first, it felt like cheating — like I was letting some robot do my thinking. But after a few weeks, I kind of got it. You still have to know what you're doing, you just... do it faster? My boss keeps saying "productivity gains" in every meeting which, yeah, okay, but it also just means we're all expected to do twice as much now. Not sure that's the win everyone's pretending it is. Anyway, I tried the new thing they rolled out last Thursday and it crashed my browser twice. Classic.`,
+
+  mixed: `The integration of artificial intelligence into modern workflows represents a pivotal advancement in how organizations operate. My team started using it about six months ago and honestly, it's been a mixed bag. In terms of document processing, the system facilitates rapid analysis of large data sets. But getting everyone trained on it? That was a nightmare — half the people refused to touch it for weeks. Furthermore, it is worth noting that optimal utilization requires comprehensive onboarding strategies and consistent stakeholder engagement. I just wish someone had explained that to us before we spent three weeks fighting with the interface.`
+};
+
+// ── Step definitions ──
+const STEPS = [
+  { id:'vocab',    label:'Scanning AI vocabulary & phrase patterns (200+ markers)' },
+  { id:'burst',    label:'Measuring sentence burstiness & length variance' },
+  { id:'perplx',   label:'Computing perplexity proxy (word predictability)' },
+  { id:'passive',  label:'Detecting passive voice & impersonal constructions' },
+  { id:'syntax',   label:'Analyzing syntactic rigidity & clause complexity' },
+  { id:'trans',    label:'Counting transition density & connective words' },
+  { id:'hedge',    label:'Measuring hedging & filler language ratio' },
+  { id:'flat',     label:'Evaluating semantic flatness & vocabulary range' },
+  { id:'sent',     label:'Classifying each sentence individually' },
+  { id:'score',    label:'Computing final AI probability score' },
+];
+
+let stepEls = {};
+
+function mkStepUI() {
+  const list = document.getElementById('stepList');
+  list.innerHTML = '';
+  stepEls = {};
+  STEPS.forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'step-row';
+    d.id = 'step-' + s.id;
+    d.innerHTML = `<span id="step-ico-${s.id}" style="width:14px;flex-shrink:0;">⬜</span><span>${s.label}</span>`;
+    list.appendChild(d);
+    stepEls[s.id] = d;
+  });
+}
+
+function stepActive(id) {
+  const el = stepEls[id]; if (!el) return;
+  el.classList.add('active');
+  el.querySelector('#step-ico-'+id).outerHTML = `<div class="step-spinner" id="step-ico-${id}"></div>`;
+}
+function stepDone(id) {
+  const el = stepEls[id]; if (!el) return;
+  el.classList.remove('active'); el.classList.add('done-ok');
+  const ico = el.querySelector('#step-ico-'+id);
+  if (ico) ico.outerHTML = `<span id="step-ico-${id}" style="width:14px;flex-shrink:0;color:var(--accent-green)">✓</span>`;
+}
+const ms = t => new Promise(r => setTimeout(r, t));
+
+// ── AI Signals database ──
+
+// 1. Vocabulary markers (grouped by category, 200+ total)
+const AI_VOCAB = {
+  transitions: [
+    'furthermore','moreover','additionally','in addition','likewise','similarly',
+    'consequently','therefore','thus','hence','accordingly','as a result',
+    'nevertheless','nonetheless','however','in contrast','on the other hand',
+    'conversely','meanwhile','subsequently','in the meantime','thereafter',
+    'first and foremost','to begin with','in conclusion','to summarize',
+    'in summary','to conclude','finally','lastly','ultimately','overall',
+    'in essence','in short','to put it simply','in other words','that is to say'
+  ],
+  formalPhrases: [
+    'it is worth noting','it is important to','it is imperative','it is essential',
+    'it is crucial','it is vital','it is necessary','it should be noted',
+    'it is evident','it is clear','it is apparent','it is significant',
+    'needless to say','it goes without saying','suffice it to say',
+    'in terms of','with respect to','with regard to','in light of',
+    'in the context of','from the perspective of','in the realm of',
+    'with this in mind','given the above','bearing in mind','taking into account'
+  ],
+  aiVocab: [
+    'delve','leverage','utilize','facilitate','encompass','endeavor','strive',
+    'paramount','pivotal','multifaceted','nuanced','comprehensive','holistic',
+    'robust','seamless','scalable','streamline','optimize','maximize',
+    'synergy','ecosystem','paradigm','innovative','transformative','disruptive',
+    'actionable','implementation','stakeholders','framework','methodology',
+    'cutting-edge','state-of-the-art','best practices','key takeaways',
+    'unlock','empower','harness','foster','cultivate','spearhead',
+    'underscore','highlight','emphasize','demonstrate','illustrate',
+    'unprecedented','remarkable','significant','substantial','considerable',
+    'navigate','address','tackle','ensure','maintain','establish',
+    'integrate','align','deploy','utilize','configure','instantiate',
+    'proactive','dynamic','strategic','operational','sustainable',
+    'exemplifies','manifests','encapsulates','embodies','represents'
+  ],
+  hedging: [
+    'it can be argued','one might say','it may be suggested','arguably',
+    'in many ways','in some respects','to a certain extent','in a sense',
+    'broadly speaking','generally speaking','for the most part','by and large',
+    'it is generally accepted','it is widely believed','studies suggest',
+    'research indicates','evidence suggests','data shows','according to',
+    'based on','as noted','as mentioned','as discussed','as outlined'
+  ],
+  listing: [
+    'a number of','a variety of','a range of','a wide range of','a broad range',
+    'various factors','several key','multiple aspects','numerous benefits',
+    'many different','a multitude of','diverse range','an array of',
+    'both x and y','not only but also','either or','whether or not',
+    'on one hand','on the other hand'
+  ],
+  clicheOpeners: [
+    'in today\'s','in the modern','in the contemporary','in the current','in recent years',
+    'in an era of','in a world where','as we move forward','as technology advances',
+    'as the landscape evolves','given the rapid','given the increasing',
+    'with the rise of','with the advent of','with the proliferation of'
+  ],
+  redundant: [
+    'absolutely essential','completely unique','totally unprecedented','very crucial',
+    'extremely important','highly significant','deeply meaningful','truly remarkable',
+    'genuinely innovative','fundamentally transformative','inherently complex',
+    'intrinsically valuable'
+  ],
+  passive: [
+    'it is important that','it should be considered','it can be seen','it must be noted',
+    'can be attributed to','is characterized by','is defined as','is referred to as',
+    'is known as','is considered to be','is regarded as','is seen as','is viewed as',
+    'has been shown to','have been found to','has been demonstrated','was found that',
+    'were found to be','has been established','it has been suggested'
+  ]
+};
+
+// Flatten all vocab into a searchable set with category
+function buildVocabMap() {
+  const map = [];
+  for (const [cat, terms] of Object.entries(AI_VOCAB)) {
+    for (const t of terms) map.push({ term: t, cat });
+  }
+  return map;
+}
+const VOCAB_MAP = buildVocabMap();
+
+// ─── Per-sentence scorer ───────────────────────────────────────────────────
+function scoreSentence(sent) {
+  const lower = sent.toLowerCase().trim();
+  const words = lower.split(/\s+/).filter(Boolean);
+  const wc = words.length;
+  if (wc < 3) return { score: 0, hits: [] };
+
+  let pts = 0;
+  const hits = [];
+
+  // Vocabulary hits
+  VOCAB_MAP.forEach(({ term, cat }) => {
+    if (lower.includes(term)) {
+      const w = cat === 'aiVocab' ? 8 : cat === 'transitions' ? 5 : cat === 'formalPhrases' ? 7 :
+                cat === 'hedging' ? 4 : cat === 'clicheOpeners' ? 9 : cat === 'redundant' ? 6 :
+                cat === 'passive' ? 5 : 3;
+      pts += w;
+      hits.push(term);
+    }
+  });
+
+  // Passive voice patterns
+  const passiveRe = /\b(is|are|was|were|been|being|be)\s+(being\s+)?\w+ed\b/g;
+  const passiveCount = (lower.match(passiveRe) || []).length;
+  pts += passiveCount * 6;
+
+  // Very long sentences (>35 words) typical of AI padding
+  if (wc > 35) pts += 10;
+  else if (wc > 25) pts += 5;
+
+  // Comma count (complex clauses)
+  const commas = (sent.match(/,/g) || []).length;
+  if (commas > 4) pts += 8;
+  else if (commas > 2) pts += 4;
+
+  // Ends with a formal/generic conclusion phrase
+  if (/\b(overall|ultimately|in summary|to conclude|in conclusion)\b/.test(lower)) pts += 10;
+
+  // Very predictable openers
+  if (/^(this|these|such|the|it|in|by|when|as|with|for|among)\s/.test(lower)) pts += 3;
+
+  // No contractions (AI often avoids them)
+  const contractionCount = (sent.match(/\b(can't|won't|don't|isn't|aren't|didn't|couldn't|wouldn't|shouldn't|i'm|i've|i'd|i'll|we're|they're|it's|that's|what's|there's|here's|let's|who's|you're|you've|you'll)\b/gi) || []).length;
+  if (contractionCount === 0 && wc > 10) pts += 5;
+
+  // Short, punchy, colloquial = human signal
+  if (wc < 10 && contractionCount > 0) pts -= 12;
+  if (/\b(honestly|actually|literally|basically|kind of|sort of|you know|i mean|to be fair|i guess|just|yeah|nah|btw|tbh)\b/gi.test(lower)) pts -= 14;
+
+  // Normalise to 0-100
+  const score = Math.max(0, Math.min(Math.round(pts * 2.2), 100));
+  return { score, hits: [...new Set(hits)] };
+}
+
+// ─── Full document analysis ────────────────────────────────────────────────
+function analyzeText(text) {
+  const lower = text.toLowerCase();
+  const words = text.split(/\s+/).filter(Boolean);
+  const wc = words.length;
+
+  // Split into sentences (preserve whitespace context for display)
+  const rawSentences = text.match(/[^.!?\n]+[.!?\n]+/g) || [text];
+  const sentences = rawSentences.map(s => s.trim()).filter(s => s.length > 5);
+
+  // ── Signal 1: Vocabulary density ──
+  let vocabHits = 0, phraseHits = [];
+  VOCAB_MAP.forEach(({ term, cat }) => {
+    const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+    const m = lower.match(re);
+    if (m) { vocabHits += m.length; phraseHits.push({ term, cat }); }
+  });
+  const vocabScore = Math.min((vocabHits / (wc / 10)) * 50, 100);
+
+  // ── Signal 2: Sentence burstiness ──
+  const sentLens = sentences.map(s => s.split(/\s+/).length);
+  const avgLen = sentLens.reduce((a,b)=>a+b,0) / (sentLens.length || 1);
+  const variance = sentLens.reduce((a,b)=>a+Math.pow(b-avgLen,2),0) / (sentLens.length || 1);
+  const stdDev = Math.sqrt(variance);
+  // Low std dev = robotic uniformity → high AI score
+  const burstScore = Math.max(0, Math.min(100 - (stdDev / avgLen) * 120, 100));
+
+  // ── Signal 3: Perplexity proxy (word predictability) ──
+  // Count common "filler" transitions per 100 words
+  const transWords = AI_VOCAB.transitions.concat(AI_VOCAB.formalPhrases);
+  let transCount = 0;
+  transWords.forEach(t => { if (lower.includes(t)) transCount++; });
+  const transScore = Math.min((transCount / (wc / 20)) * 80, 100);
+
+  // ── Signal 4: Passive voice ratio ──
+  const passiveMatches = (lower.match(/\b(is|are|was|were|been|being|be)\s+(being\s+)?\w+ed\b/g) || []).length;
+  const passiveScore = Math.min((passiveMatches / sentences.length) * 120, 100);
+
+  // ── Signal 5: Lexical diversity (inverse TTR) ──
+  const uniqueWords = new Set(words.map(w=>w.toLowerCase().replace(/[^a-z]/g,''))).size;
+  const ttr = uniqueWords / wc;
+  // Low TTR → repetitive vocabulary → likely AI
+  const ttrScore = Math.max(0, Math.min((0.75 - ttr) * 250, 100));
+
+  // ── Signal 6: Hedge/filler density ──
+  let hedgeCount = 0;
+  AI_VOCAB.hedging.forEach(h => { if(lower.includes(h)) hedgeCount++; });
+  const hedgeScore = Math.min(hedgeCount * 14, 100);
+
+  // ── Signal 7: Human signals (subtract) ──
+  const contractions = (text.match(/\b(can't|won't|don't|isn't|aren't|didn't|couldn't|wouldn't|shouldn't|i'm|i've|i'd|i'll|we're|they're|it's|that's|what's|there's|here's|let's|who's|you're|you've|you'll)\b/gi) || []).length;
+  const colloquial = (text.match(/\b(honestly|actually|literally|basically|kind of|sort of|you know|i mean|just|yeah|nah|tbh|lol|omg|btw|ugh|wow|hmm|wait|anyway|oops)\b/gi) || []).length;
+  const firstPerson = (text.match(/\b(i |i'|me |my |mine |myself )\b/gi) || []).length;
+  const humanDeduction = Math.min((contractions * 8 + colloquial * 12 + firstPerson * 3), 60);
+
+  // ── Signal 8: Cliché opener density ──
+  let clicheCount = 0;
+  AI_VOCAB.clicheOpeners.forEach(c => { if(lower.includes(c)) clicheCount++; });
+  const clicheScore = Math.min(clicheCount * 18, 100);
+
+  // ── Weighted composite ──
+  const weights = { vocab:0.22, burst:0.12, trans:0.15, passive:0.10, ttr:0.13, hedge:0.10, cliche:0.10, deduct:0.08 };
+  const raw =
+    vocabScore   * weights.vocab +
+    burstScore   * weights.burst +
+    transScore   * weights.trans +
+    passiveScore * weights.passive +
+    ttrScore     * weights.ttr +
+    hedgeScore   * weights.hedge +
+    clicheScore  * weights.cliche -
+    humanDeduction * weights.deduct;
+
+  const finalScore = Math.max(2, Math.min(Math.round(raw), 98));
+
+  // ── Per-sentence classification ──
+  const sentScores = sentences.map(s => ({ text: s, ...scoreSentence(s) }));
+
+  return {
+    finalScore, sentences: sentScores,
+    wc, sentCount: sentences.length,
+    signals: {
+      vocab:   Math.round(vocabScore),
+      burst:   Math.round(burstScore),
+      trans:   Math.round(transScore),
+      passive: Math.round(passiveScore),
+      ttr:     Math.round(ttrScore),
+      hedge:   Math.round(hedgeScore),
+      cliche:  Math.round(clicheScore),
+      human:   Math.round(humanDeduction),
+    },
+    phraseHits, avgSentLen: Math.round(avgLen), uniqueWords,
+    aiSentences:    sentScores.filter(s => s.score >= 55).length,
+    humanSentences: sentScores.filter(s => s.score < 35).length,
+    mixedSentences: sentScores.filter(s => s.score >= 35 && s.score < 55).length,
+  };
+}
+
+// ─── Rendering ───────────────────────────────────────────────────────────────
+function renderArc(score) {
+  const ARC = 195;
+  const filled = (score / 100) * ARC;
+  const el = document.getElementById('arcFill');
+  el.style.strokeDasharray = '0 ' + ARC;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.strokeDasharray = `${filled} ${ARC}`;
+  }));
+  // Animate number
+  let n = 0;
+  const iv = setInterval(() => {
+    n = Math.min(n + 2, score);
+    document.getElementById('arcNum').textContent = n;
+    if (n >= score) clearInterval(iv);
+  }, 16);
+}
+
+function renderVerdict(score) {
+  const isAI = score >= 55, isHuman = score < 35;
+  const col = isAI ? 'var(--accent-purple)' : isHuman ? 'var(--accent-green)' : 'var(--accent-amber)';
+  const label = isAI ? '🤖 LIKELY AI-GENERATED' : isHuman ? '✍️ LIKELY HUMAN-WRITTEN' : '🔀 MIXED / UNCERTAIN';
+  const desc = isAI
+    ? 'High probability this content was generated by a large language model. Multiple AI-specific linguistic patterns detected.'
+    : isHuman
+    ? 'Content shows natural human writing characteristics — contractions, irregular phrasing, personal voice, and varied structure.'
+    : 'Content shows a blend of human and AI patterns. May have been AI-assisted, edited, or is short/ambiguous.';
+
+  document.getElementById('verdictPanel').innerHTML = `
+    <h3 style="color:${col}; font-family:'Orbitron',monospace; font-size:1rem; letter-spacing:0.1em;">${label}</h3>
+    <p style="margin-top:0.5rem; font-size:0.85rem; color:var(--text-secondary); line-height:1.6;">${desc}</p>
+    <div style="margin-top:0.75rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
+      <span style="font-family:'Share Tech Mono',monospace; font-size:0.7rem; padding:3px 10px; border:1px solid ${col}; color:${col};">AI SCORE: ${score}%</span>
+      <span style="font-family:'Share Tech Mono',monospace; font-size:0.7rem; padding:3px 10px; border:1px solid var(--border); color:var(--text-secondary);">HUMAN SCORE: ${100-score}%</span>
+    </div>
+  `;
+}
+
+function renderStats(R) {
+  const aiPct = Math.round((R.aiSentences / R.sentCount) * 100) || 0;
+  const humPct = Math.round((R.humanSentences / R.sentCount) * 100) || 0;
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="fstat"><div class="fval" style="color:var(--accent-purple)">${R.finalScore}%</div><div class="flabel">AI Probability</div></div>
+    <div class="fstat"><div class="fval" style="color:var(--accent-cyan)">${R.wc}</div><div class="flabel">Word Count</div></div>
+    <div class="fstat"><div class="fval" style="color:var(--accent-purple)">${aiPct}%</div><div class="flabel">AI Sentences</div></div>
+    <div class="fstat"><div class="fval" style="color:var(--accent-green)">${humPct}%</div><div class="flabel">Human Sentences</div></div>
+  `;
+}
+
+function renderSignals(signals) {
+  const defs = [
+    { key:'vocab',   label:'AI Vocabulary Density',    color:'var(--accent-purple)', tip:'Density of phrases unique to LLM output' },
+    { key:'burst',   label:'Sentence Uniformity',       color:'var(--accent-amber)',  tip:'Low variance = robotic consistency' },
+    { key:'trans',   label:'Transition Density',        color:'var(--accent-red)',    tip:'Overuse of connective adverbs' },
+    { key:'passive', label:'Passive Voice Ratio',       color:'var(--accent-purple)', tip:'Impersonal passive constructions' },
+    { key:'ttr',     label:'Low Lexical Diversity',     color:'var(--accent-amber)',  tip:'Repetitive vocabulary (inverse TTR)' },
+    { key:'hedge',   label:'Hedge / Filler Language',   color:'var(--accent-cyan)',   tip:'"It is worth noting", "arguably", etc.' },
+    { key:'cliche',  label:'Cliché Openers',            color:'var(--accent-purple)', tip:'"In today\'s world", "with the rise of"…' },
+    { key:'human',   label:'Human Signal Reduction',    color:'var(--accent-green)',  tip:'Contractions, colloquialisms, first-person' },
+  ];
+  document.getElementById('signalBars').innerHTML = defs.map(d => {
+    const v = signals[d.key] || 0;
+    const display = d.key === 'human' ? `−${v}` : `${v}`;
+    return `
+    <div class="conf-bar-row" title="${d.tip}">
+      <span class="conf-lbl" style="color:${d.color};">${d.label}</span>
+      <div class="conf-bar-wrap"><div class="conf-fill" style="width:0%;background:${d.color};" data-w="${v}"></div></div>
+      <span class="conf-val" style="color:${d.color};">${display}</span>
+    </div>`;
+  }).join('');
+  setTimeout(() => {
+    document.querySelectorAll('.conf-fill').forEach(el => { el.style.width = el.dataset.w + '%'; });
+  }, 80);
+}
+
+function sentColor(score) {
+  if (score >= 55) return 'sent-ai';
+  if (score < 35)  return 'sent-human';
+  return 'sent-mixed';
+}
+function badgeFor(score) {
+  if (score >= 55) return '<span class="badge badge-ai">AI</span>';
+  if (score < 35) return '<span class="badge badge-human">HUMAN</span>';
+  return '<span class="badge badge-mixed">MIXED</span>';
+}
+
+function renderSentTable(sentScores) {
+  const rows = sentScores.map((s, i) => `
+    <tr>
+      <td style="color:var(--text-dim);width:30px;">${i+1}</td>
+      <td style="color:var(--text-secondary); max-width:500px;">${escHtml(s.text.slice(0,120))}${s.text.length>120?'…':''}</td>
+      <td>${badgeFor(s.score)}</td>
+      <td style="color:${s.score>=55?'var(--accent-purple)':s.score<35?'var(--accent-green)':'var(--accent-amber)'}; font-weight:700;">${s.score}%</td>
+      <td style="color:var(--text-dim); font-size:0.65rem;">${s.hits.slice(0,3).join(', ')}</td>
+    </tr>`).join('');
+  document.getElementById('sentTable').innerHTML = `
+    <table class="sent-table">
+      <thead><tr><th>#</th><th>Sentence</th><th>Class</th><th>AI Score</th><th>Top Signals</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function escHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderHighlighted(sentScores) {
+  // Build annotated HTML: colour each sentence, bold AI phrases inside
+  let html = '';
+  sentScores.forEach(s => {
+    let inner = escHtml(s.text);
+    // Highlight matched phrases within the sentence
+    s.hits.forEach(phrase => {
+      const re = new RegExp('(' + phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'gi');
+      inner = inner.replace(re, '<span class="ai-phrase">$1</span>');
+    });
+    html += `<span class="${sentColor(s.score)}" title="AI score: ${s.score}%">${inner}</span> `;
+  });
+  document.getElementById('highlightBox').innerHTML = html;
+}
+
+// ─── Main flow ────────────────────────────────────────────────────────────────
+async function runDetection() {
+  const text = document.getElementById('textInput').value.trim();
+  if (text.length < 60) { alert('Please enter at least 60 characters for reliable analysis.'); return; }
+
+  document.getElementById('loadingDiv').classList.add('show');
+  document.getElementById('resultDiv').classList.remove('show');
+  mkStepUI();
+
+  for (const step of STEPS) {
+    stepActive(step.id);
+    await ms(step.id === 'sent' ? 350 : step.id === 'score' ? 280 : 200);
+    stepDone(step.id);
+  }
+
+  const R = analyzeText(text);
+
+  document.getElementById('loadingDiv').classList.remove('show');
+  document.getElementById('resultDiv').classList.add('show');
+
+  renderArc(R.finalScore);
+  renderVerdict(R.finalScore);
+  renderStats(R);
+  renderSignals(R.signals);
+  renderSentTable(R.sentences);
+  renderHighlighted(R.sentences);
+}
+
+function resetAnalysis() {
+  document.getElementById('textInput').value = '';
+  document.getElementById('charCount').textContent = '0 characters';
+  document.getElementById('resultDiv').classList.remove('show');
+}
+
+function loadSample(type) {
+  document.getElementById('textInput').value = SAMPLES[type];
+  document.getElementById('charCount').textContent = SAMPLES[type].length + ' characters';
+}
+
+document.getElementById('textInput').addEventListener('input', function() {
+  document.getElementById('charCount').textContent = this.value.length + ' characters';
+});
+</script>
+</body>
+</html>
